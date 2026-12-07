@@ -1,0 +1,141 @@
+suite: NodeHealthCheck
+templates:
+  - templates/node-health-check.yaml
+release:
+  name: release-test
+tests:
+  - it: should render a NodeHealthCheck resource
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: apiVersion
+          value: remediation.medik8s.io/v1alpha1
+      - isKind:
+          of: NodeHealthCheck
+
+  - it: should use the default name
+    asserts:
+      - equal:
+          path: metadata.name
+          value: hypervisor-node-health-check
+
+  - it: should use a custom name
+    set:
+      nhc:
+        name: my-nhc
+        minHealthy: 51%
+        remediationTemplate:
+          apiVersion: self-node-remediation.medik8s.io/v1alpha1
+          kind: SelfNodeRemediationTemplate
+          name: self-node-remediation-automatic-strategy-template
+          namespace: openshift-workload-availability
+        selector:
+          matchLabels:
+            test: "true"
+        unhealthyConditions:
+          - duration: 300s
+            status: "False"
+            type: Ready
+    asserts:
+      - equal:
+          path: metadata.name
+          value: my-nhc
+
+  - it: should set the default minHealthy
+    asserts:
+      - equal:
+          path: spec.minHealthy
+          value: 51%
+
+  - it: should use a custom minHealthy
+    set:
+      nhc:
+        name: hypervisor-node-health-check
+        minHealthy: 75%
+        remediationTemplate:
+          apiVersion: self-node-remediation.medik8s.io/v1alpha1
+          kind: SelfNodeRemediationTemplate
+          name: self-node-remediation-automatic-strategy-template
+          namespace: openshift-workload-availability
+        selector:
+          matchLabels:
+            test: "true"
+        unhealthyConditions:
+          - duration: 300s
+            status: "False"
+            type: Ready
+    asserts:
+      - equal:
+          path: spec.minHealthy
+          value: 75%
+
+  - it: should include the default remediationTemplate
+    asserts:
+      - equal:
+          path: spec.remediationTemplate.apiVersion
+          value: self-node-remediation.medik8s.io/v1alpha1
+      - equal:
+          path: spec.remediationTemplate.kind
+          value: SelfNodeRemediationTemplate
+      - equal:
+          path: spec.remediationTemplate.name
+          value: self-node-remediation-automatic-strategy-template
+      - equal:
+          path: spec.remediationTemplate.namespace
+          value: openshift-workload-availability
+
+  - it: should include the default selector with matchExpressions and matchLabels
+    asserts:
+      - equal:
+          path: spec.selector.matchExpressions[0].key
+          value: node-role.kubernetes.io/worker
+      - equal:
+          path: spec.selector.matchExpressions[0].operator
+          value: Exists
+      - equal:
+          path: spec.selector.matchLabels["cpu-feature.node.kubevirt.io/hypervisor"]
+          value: "true"
+
+  - it: should include two default unhealthyConditions
+    asserts:
+      - lengthEqual:
+          path: spec.unhealthyConditions
+          count: 2
+      - equal:
+          path: spec.unhealthyConditions[0].type
+          value: Ready
+      - equal:
+          path: spec.unhealthyConditions[0].status
+          value: "False"
+      - equal:
+          path: spec.unhealthyConditions[0].duration
+          value: 300s
+      - equal:
+          path: spec.unhealthyConditions[1].status
+          value: Unknown
+
+  - it: should support custom unhealthyConditions
+    set:
+      nhc:
+        name: hypervisor-node-health-check
+        minHealthy: 51%
+        remediationTemplate:
+          apiVersion: self-node-remediation.medik8s.io/v1alpha1
+          kind: SelfNodeRemediationTemplate
+          name: self-node-remediation-automatic-strategy-template
+          namespace: openshift-workload-availability
+        selector:
+          matchLabels:
+            test: "true"
+        unhealthyConditions:
+          - duration: 600s
+            status: "False"
+            type: Ready
+    asserts:
+      - lengthEqual:
+          path: spec.unhealthyConditions
+          count: 1
+      - equal:
+          path: spec.unhealthyConditions[0].duration
+          value: 600s
